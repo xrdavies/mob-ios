@@ -15,6 +15,8 @@ private let checkLabels = [
     "codex": "Codex",
     "claude": "Claude Code",
     "pi": "Pi",
+    "opencode": "OpenCode",
+    "dsh": "DeepSeek Harness",
 ]
 
 struct Health: Codable {

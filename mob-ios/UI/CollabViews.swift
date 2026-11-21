@@ -302,7 +302,7 @@ struct MentionPicker: View {
     }
 }
 
-private let runnerTitles = ["codex": "Codex", "claude": "Claude Code", "pi": "Pi"]
+private let runnerTitles = ["codex": "Codex", "claude": "Claude Code", "pi": "Pi", "opencode": "OpenCode", "dsh": "DeepSeek Harness"]
 func runnerTitle(_ r: String?) -> String? { r.flatMap { runnerTitles[$0] ?? $0 } }
 
 /// An agent's coloured initial, the same colour wherever it appears.

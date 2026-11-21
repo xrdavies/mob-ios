@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// One machine's agents (its mobd's settings.json, shared by every device): the default agent,
-/// and per agent its models, default model and effort, and permissions. Works for any paired
-/// machine, not only the active one; `focus` scrolls to an agent.
+/// and per agent its models, default model and effort, and permissions, plus the agent's config.json
+/// options from mobd (AgentOptionRows). Works for any paired machine, not only the active one;
+/// `focus` scrolls to an agent.
 struct AgentSettingsScreen: View {
     @Environment(AppState.self) private var app
     let machine: Machine
@@ -24,6 +25,15 @@ struct AgentSettingsScreen: View {
     private func agentDefault(_ value: String?) -> String { value.map { "Agent's default (\($0))" } ?? "Agent's default" }
 
     private var client: APIClient { app.client(for: machine) }
+
+    /// The agent's config.json options, when this mobd lists them and allows changing its config.
+    @ViewBuilder
+    private func optionRows(_ name: String) -> some View {
+        if let m = maintenance, m.supported == true,
+           let options = info?.installed?.first(where: { $0.name == name })?.options, !options.isEmpty {
+            AgentOptionRows(name: name, options: options, model: m)
+        }
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -63,6 +73,8 @@ struct AgentSettingsScreen: View {
                                     .buttonStyle(.borderless)
                                 }
                             }
+                            // Its program can be pointed at before it is turned on.
+                            optionRows(a.name)
                         }
                     } header: {
                         Text("Other agents")
@@ -166,23 +178,42 @@ struct AgentSettingsScreen: View {
                     .onSubmit { add(name, a.models) }
                 Button("Add") { add(name, a.models) }.disabled((adding[name] ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            let reported = (agent.agentModels ?? []).filter { !a.models.contains($0) }
+            if !reported.isEmpty {
+                Menu("Add a model \(agent.label) reports") {
+                    ForEach(reported, id: \.self) { m in Button(m) { update(name) { $0.models.append(m) } } }
+                }
+            }
             Picker("Default model", selection: binding(a.defaultModel) { s, v in s = TurnSettings.with(s, agent: name) { $0.defaultModel = v } }) {
                 Text(agentDefault(agent.agentDefaultModel)).tag("")
                 ForEach(a.models, id: \.self) { Text($0).tag($0) }
             }
-            Picker("Default effort", selection: binding(a.defaultEffort) { s, v in s = TurnSettings.with(s, agent: name) { $0.defaultEffort = v } }) {
-                Text(agentDefault(agent.agentDefaultEffort)).tag("")
-                ForEach(agent.efforts, id: \.self) { Text($0).tag($0) }
+            if !(agent.efforts ?? []).isEmpty {
+                Picker("Default effort", selection: binding(a.defaultEffort) { s, v in s = TurnSettings.with(s, agent: name) { $0.defaultEffort = v } }) {
+                    Text(agentDefault(agent.agentDefaultEffort)).tag("")
+                    ForEach(agent.efforts ?? [], id: \.self) { Text($0).tag($0) }
+                }
             }
             Picker("Permissions", selection: binding(a.permissions) { s, v in s = TurnSettings.with(s, agent: name) { $0.permissions = v } }) {
                 Text("Run without asking").tag("bypass")
                 Text("Ask before commands and edits").tag("approve")
             }
+            optionRows(name)
         } header: {
             Text(label(name))
         } footer: {
-            Text(a.models.isEmpty ? "No models listed: chats use the default model." : "Changes apply after Save.")
+            let reported = agent.agentModels?.count ?? 0
+            Text(a.models.isEmpty
+                 ? (reported > 0 ? "No models listed: chats offer the \(reported == 1 ? "model" : "\(reported) models") \(agent.label) reports." : "No models listed: chats use the default model.")
+                 : "Changes apply after Save.")
+            + Text(optionNote(name))
         }
+    }
+
+    /// The options below the settings save at once and apply on restart, unlike Save.
+    private func optionNote(_ name: String) -> String {
+        guard maintenance?.supported == true, info?.installed?.first(where: { $0.name == name })?.options?.isEmpty == false else { return "" }
+        return " Program settings save at once and apply when mobd restarts."
     }
 
     private func binding(_ value: String, _ set: @escaping (inout MachineSettings, String) -> Void) -> Binding<String> {

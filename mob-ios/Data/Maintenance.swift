@@ -8,11 +8,16 @@ struct ConfigView: Codable, Equatable {
     struct Effective: Codable, Equatable {
         var runners: [String]?
     }
+    /// config.json's values: the agents' sections, shown while a restart is pending.
+    struct Values: Codable, Equatable {
+        var agents: [String: [String: OptionValue]]?
+    }
     struct Rejected: Codable, Equatable {
         let at: String?
         let reason: String
     }
     let rev: String
+    var values: Values? = nil
     let effective: Effective
     let editable: [String]
     let overridden: [String]

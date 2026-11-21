@@ -23,9 +23,12 @@ struct MachineSettings: Codable, Equatable {
 struct MachineSettingsInfo: Codable, Equatable {
     struct Agent: Codable, Equatable {
         var label: String
-        var efforts: [String]
+        /// nil or empty for an agent without an effort setting.
+        var efforts: [String]?
         var agentDefaultModel: String?
         var agentDefaultEffort: String?
+        /// The models the agent itself reports (ACP agents), offered to add.
+        var agentModels: [String]?
     }
     /// Whether a supported agent is set up on the machine, enabled or not.
     struct Installed: Codable, Equatable, Identifiable {
@@ -35,6 +38,10 @@ struct MachineSettingsInfo: Codable, Equatable {
         var enabled: Bool
         var detail: String?
         var install: String?
+        /// "native" (mobd's own adapter) or "acp" (Agent Client Protocol).
+        var `protocol`: String?
+        /// Its config.json settings (feature agentOptions), drawn by AgentOptionRows.
+        var options: [AgentOption]?
         var id: String { name }
 
         /// ready, disabled (installed, not enabled), missing, error.
@@ -45,6 +52,59 @@ struct MachineSettingsInfo: Codable, Equatable {
     var settings: MachineSettings
     var agents: [String: Agent]
     var installed: [Installed]?
+}
+
+/// One of an agent's config.json settings (agents.<name>.<key>), drawn by its type.
+struct AgentOption: Codable, Equatable, Identifiable {
+    struct Choice: Codable, Equatable, Hashable {
+        var value: String
+        var label: String
+    }
+    var key: String
+    var label: String
+    var help: String?
+    /// bool, choice, path, text or number.
+    var type: String
+    var choices: [Choice]?
+    var value: OptionValue?
+    /// Applies when mobd restarts.
+    var restart: Bool?
+    /// Set by a flag or environment variable on the computer: read-only.
+    var overridden: Bool?
+    var id: String { key }
+}
+
+/// An option's value: mobd sends strings, booleans or numbers; `other` is anything else in a config
+/// section (args, env), kept so it does not break decoding.
+enum OptionValue: Codable, Equatable {
+    case string(String), bool(Bool), number(Double), other
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let d = try? c.decode(Double.self) { self = .number(d) }
+        else if let s = try? c.decode(String.self) { self = .string(s) }
+        else { self = .other }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .string(let s): try c.encode(s)
+        case .bool(let b): try c.encode(b)
+        case .number(let d): try c.encode(d)
+        case .other: try c.encodeNil()
+        }
+    }
+
+    var text: String {
+        switch self {
+        case .string(let s): s
+        case .bool(let b): b ? "on" : "off"
+        case .number(let d): d == d.rounded() ? String(Int(d)) : String(d)
+        case .other: ""
+        }
+    }
 }
 
 struct TurnChoice: Equatable {

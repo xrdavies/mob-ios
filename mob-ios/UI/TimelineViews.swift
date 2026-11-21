@@ -1,6 +1,6 @@
 import SwiftUI
 
-private let runnerLabels = ["codex": "Codex", "claude": "Claude Code", "pi": "Pi"]
+private let runnerLabels = ["codex": "Codex", "claude": "Claude Code", "pi": "Pi", "opencode": "OpenCode", "dsh": "DeepSeek Harness"]
 
 /// One timeline row: an entry, or one piece of a long message (`TimelineItem.rows`). `last` marks
 /// the newest turn footer (it offers Retry).
