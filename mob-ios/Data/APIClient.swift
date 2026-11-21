@@ -258,6 +258,28 @@ final class APIClient {
 
     func deleteSession(_ id: String) async throws { _ = try await send("DELETE", "sessions/\(id)") }
 
+    // MARK: Remote maintenance (feature "maintenance")
+
+    func config() async throws -> ConfigView { try await get("config") }
+
+    /// Saves editable config.json keys; applies on the next restart. 409 when another device saved first.
+    func saveConfig(rev: String, changes: [String: Any]) async throws {
+        _ = try await send("PUT", "config", body: ["rev": rev, "changes": changes])
+    }
+
+    /// Starts a restart or upgrade; APIError code "tasks_running" while tasks run.
+    func startMaintenance(_ action: String, version: String? = nil) async throws -> String {
+        var body: [String: Any] = ["action": action]
+        if let version { body["version"] = version }
+        let data = try await send("POST", "maintenance", body: body)
+        struct Started: Decodable { let operationId: String }
+        return try APIClient.decoder.decode(Started.self, from: data).operationId
+    }
+
+    func operation(_ id: String) async throws -> MaintenanceOp { try await get("maintenance/\(id)") }
+
+    func latestRelease() async throws -> ReleaseCheck { try await get("maintenance/latest") }
+
     func queue() async throws -> QueueState { try await get("queue") }
 
     func tasks(limit: Int = 100) async throws -> [AgentTask] {

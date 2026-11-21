@@ -15,6 +15,8 @@ struct AgentSettingsScreen: View {
     /// Shown on the button for a moment after a save succeeds.
     @State private var justSaved = false
     @State private var confirm: [String]?
+    /// Which agents mobd runs (config.json, mobd with remote maintenance).
+    @State private var maintenance: MaintenanceModel?
 
     private func label(_ name: String) -> String { info?.agents[name]?.label ?? name }
 
@@ -29,6 +31,10 @@ struct AgentSettingsScreen: View {
             if machine.needsPairing {
                 Text("Pair \(machine.name) again to change its agents.").foregroundStyle(.secondary)
             } else if let info, let edit {
+                if let m = maintenance, m.supported == true, let config = m.config {
+                    enabledSection(m, config, info)
+                    RestartSection(model: m, name: machine.name)
+                }
                 Section {
                     Picker("Default agent", selection: binding(edit.defaultAgent) { s, v in s.defaultAgent = v }) {
                         ForEach(info.agents.keys.sorted(), id: \.self) { Text(label($0)).tag($0) }
@@ -61,7 +67,11 @@ struct AgentSettingsScreen: View {
                     } header: {
                         Text("Other agents")
                     } footer: {
-                        Text("Install on \(machine.name), add the agent to runners in mobd's config.json, then run mobd restart. Tap a command to copy it.")
+                        if maintenance?.supported == true {
+                            Text("Install a missing agent on \(machine.name), then turn it on above. Tap a command to copy it.")
+                        } else {
+                            Text("Install on \(machine.name), add the agent to runners in mobd's config.json, then run mobd restart. Tap a command to copy it.")
+                        }
                     }
                 }
                 if let message {
@@ -101,7 +111,40 @@ struct AgentSettingsScreen: View {
         } message: {
             Text("\((confirm ?? []).map(label).joined(separator: ", ")) will run commands and edit files on \(machine.name) without asking you first.")
         }
-        .task(id: app.settingsTick) { await load() }
+        .task(id: app.settingsTick) {
+            await load()
+            let m = maintenance ?? MaintenanceModel(client: client)
+            maintenance = m
+            await m.load()
+        }
+    }
+
+    /// Agents on or off (mobd's runners): saved at once, applied by Restart to apply.
+    @ViewBuilder
+    private func enabledSection(_ m: MaintenanceModel, _ config: ConfigView, _ info: MachineSettingsInfo) -> some View {
+        let runners = config.effective.runners ?? []
+        let names = Array(Set(info.agents.keys).union((info.installed ?? []).map(\.name))).sorted()
+        Section {
+            ForEach(names, id: \.self) { name in
+                let installed = info.installed?.first { $0.name == name }
+                Toggle(isOn: Binding(get: { runners.contains(name) }, set: { on in
+                    guard let next = Maintenance.runners(runners, name, on: on) else { return }
+                    Task { _ = await m.save(["runners": next]) }
+                })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label(name))
+                        if let s = installed, s.state != "ready" { Text(s.stateLabel).font(.caption).foregroundStyle(.secondary) }
+                    }
+                }
+                .disabled(!config.canEdit("runners") || m.busy || (installed?.state == "missing" && !runners.contains(name)))
+            }
+            if let e = m.error { Text(e).font(.footnote).foregroundStyle(.red) }
+        } header: {
+            Text("Agents on \(machine.name)")
+        } footer: {
+            if !config.canEdit("runners") { Text("Set on \(machine.name) by a flag or the environment; change it there.") }
+            else if runners.count == 1 { Text("At least one agent stays on.") }
+        }
     }
 
     @ViewBuilder

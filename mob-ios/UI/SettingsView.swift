@@ -219,8 +219,9 @@ private struct MachineEditor: View {
                 }
                 Section {
                     NavigationLink { AgentSettingsScreen(machine: machine) } label: { Label("Agents", systemImage: "cpu") }
+                    NavigationLink { MaintenanceScreen(machine: machine) } label: { Label("mobd", systemImage: "server.rack") }
                 } footer: {
-                    Text("Default agent, models, default model and effort, and permissions on this machine, shared by every device.")
+                    Text("Agents: which run, their models, effort and permissions, shared by every device. mobd: its version, Update and Restart.")
                 }
                 Section {
                     Picker("Quality", selection: $quality) {
