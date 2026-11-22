@@ -29,6 +29,8 @@ struct MachineSettingsInfo: Codable, Equatable {
         var agentDefaultEffort: String?
         /// The models the agent itself reports (ACP agents), offered to add.
         var agentModels: [String]?
+        /// false: the agent cannot ask before acting (it decides on its own); nil (older mobd) means it can.
+        var approvals: Bool?
     }
     /// Whether a supported agent is set up on the machine, enabled or not.
     struct Installed: Codable, Equatable, Identifiable {

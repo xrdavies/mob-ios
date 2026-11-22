@@ -17,6 +17,7 @@ final class MaintenanceTests: XCTestCase {
         let settings = #"{"settings":{"rev":1,"defaultAgent":"codex","agents":{}},"agents":{"opencode":{"label":"OpenCode","efforts":null,"agentModels":["opencode/big-pickle"]}},"installed":[{"name":"opencode","label":"OpenCode","state":"ready","enabled":true,"protocol":"acp","options":[{"key":"bin","label":"Program","type":"path","value":"opencode","restart":true},{"key":"mode","label":"Mode","type":"choice","choices":[{"value":"exec","label":"exec"}],"value":"exec","overridden":true},{"key":"fast","label":"Fast","type":"bool","value":true},{"key":"n","label":"N","type":"number","value":3}]}]}"#
         let v = try APIClient.decoder.decode(MachineSettingsInfo.self, from: Data(settings.utf8))
         XCTAssertNil(v.agents["opencode"]?.efforts)
+        XCTAssertNil(v.agents["opencode"]?.approvals, "older mobd: no approvals field")
         XCTAssertEqual(v.agents["opencode"]?.agentModels, ["opencode/big-pickle"])
         let o = try XCTUnwrap(v.installed?.first?.options)
         XCTAssertEqual(v.installed?.first?.protocol, "acp")

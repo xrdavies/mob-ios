@@ -194,9 +194,16 @@ struct AgentSettingsScreen: View {
                     ForEach(agent.efforts ?? [], id: \.self) { Text($0).tag($0) }
                 }
             }
-            Picker("Permissions", selection: binding(a.permissions) { s, v in s = TurnSettings.with(s, agent: name) { $0.permissions = v } }) {
-                Text("Run without asking").tag("bypass")
-                Text("Ask before commands and edits").tag("approve")
+            if agent.approvals == false {
+                VStack(alignment: .leading, spacing: 2) {
+                    LabeledContent("Permissions", value: "Run without asking")
+                    Text("\(agent.label) decides on its own and cannot ask you first.").font(.caption).foregroundStyle(.secondary)
+                }
+            } else {
+                Picker("Permissions", selection: binding(a.permissions) { s, v in s = TurnSettings.with(s, agent: name) { $0.permissions = v } }) {
+                    Text("Run without asking").tag("bypass")
+                    Text("Ask before commands and edits").tag("approve")
+                }
             }
             optionRows(name)
         } header: {
