@@ -10,6 +10,8 @@ struct ConfigView: Codable, Equatable {
     }
     /// config.json's values: the agents' sections, shown while a restart is pending.
     struct Values: Codable, Equatable {
+        /// The saved agent list, applied by Restart to apply; nil when config.json leaves the default.
+        var runners: [String]?
         var agents: [String: [String: OptionValue]]?
     }
     struct Rejected: Codable, Equatable {

@@ -134,7 +134,9 @@ struct AgentSettingsScreen: View {
     /// Agents on or off (mobd's runners): saved at once, applied by Restart to apply.
     @ViewBuilder
     private func enabledSection(_ m: MaintenanceModel, _ config: ConfigView, _ info: MachineSettingsInfo) -> some View {
-        let runners = config.effective.runners ?? []
+        // The toggles show the saved choice (applied on restart), so a tap visibly does something.
+        let running = config.effective.runners ?? []
+        let runners = config.values?.runners ?? running
         let names = Array(Set(info.agents.keys).union((info.installed ?? []).map(\.name))).sorted()
         Section {
             ForEach(names, id: \.self) { name in
@@ -145,7 +147,9 @@ struct AgentSettingsScreen: View {
                 })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(label(name))
-                        if let s = installed, s.state != "ready" { Text(s.stateLabel).font(.caption).foregroundStyle(.secondary) }
+                        if runners.contains(name) != running.contains(name) {
+                            Text(runners.contains(name) ? "On after restart" : "Off after restart").font(.caption).foregroundStyle(.orange)
+                        } else if let s = installed, s.state != "ready" { Text(s.stateLabel).font(.caption).foregroundStyle(.secondary) }
                     }
                 }
                 .disabled(!config.canEdit("runners") || m.busy || (installed?.state == "missing" && !runners.contains(name)))
