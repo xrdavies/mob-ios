@@ -274,7 +274,7 @@ final class StreamSession {
 
     /// The candidate pair WebRTC chose: which of the phone's networks carries the picture.
     private func logSelectedPair(_ a: Int) {
-        pc?.statistics { report in
+        pc?.statistics { [weak self] report in
             let stats = report.statistics.values
             guard let pair = stats.first(where: { $0.type == "candidate-pair" && ($0.values["nominated"] as? NSNumber)?.boolValue == true
                 && ($0.values["state"] as? String) == "succeeded" }) else { return }
